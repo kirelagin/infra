@@ -295,6 +295,7 @@ in
         wants = [ "hermes-home-setup.service" ];
         after = [ "hermes-home-setup.service" ];
         serviceConfig = {
+          OOMPolicy = "continue";  # A tool subprocess being OOM-killed must not stop the gateway.
           ReadWritePaths = [ dataDir ];
           SupplementaryGroups = [ "systemd-journal" ];
         };
