@@ -51,7 +51,7 @@ let
     SOA = {
       nameServer = "ns1";
       adminEmail = "kirelagin@gmail.com";
-      serial = 2026112101;
+      serial = 2026112901;
     };
 
     NS = lib.flatten [
@@ -117,6 +117,7 @@ let
 
           s.subdomains = {
             agents.CNAME = [ "bruna.kir.elagin.me." ];
+            agents.subdomains.pages.CNAME = [ "bruna.kir.elagin.me." ];
             auth.CNAME = [ "bruna.kir.elagin.me." ];
             cloud.CNAME = [ "bruna.kir.elagin.me." ];
             tesla.CNAME = [ "bruna.kir.elagin.me." ];

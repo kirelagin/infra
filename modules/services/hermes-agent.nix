@@ -8,6 +8,7 @@ let
   hostHome = "/mnt/state/hermes/home";
   workspaceDir = "/mnt/state/hermes/workspace";
   dataDir = "/mnt/data/hermes";
+  pagesDir = "${dataDir}/pages";
   workspaceInstructions = pkgs.writeText "hermes-workspace-AGENTS.md" ''
     # Workspace storage
 
@@ -137,8 +138,28 @@ in
     };
   };
 
+  # Only the explicitly published tree is exposed; no directory listings or
+  # symlinks (including a symlink replacing pagesDir) are followed.
+  services.nginx.virtualHosts."pages.${webappHost}" = {
+    forceSSL = true;
+    enableACME = true;
+    locations."/".return = "404";
+    locations."= /hermes".return = "301 /hermes/";
+    locations."/hermes/" = {
+      alias = "${pagesDir}/";
+      extraConfig = ''
+        autoindex off;
+        disable_symlinks on;
+      '';
+    };
+  };
+
   systemd.tmpfiles.rules = map (path: "d ${path} 0750 ${shiftedId} ${shiftedId} - -") [ hostHome workspaceDir dataDir ] ++ [
     "C ${workspaceDir}/AGENTS.md 0640 ${shiftedId} ${shiftedId} - ${workspaceInstructions}"
+    # Traverse the parent without granting nginx permission to list it. Only
+    # published files and directories should be made readable by the publisher.
+    "a+ ${dataDir} - - - - user:${config.services.nginx.user}:--x"
+    "d ${pagesDir} 0755 ${shiftedId} ${shiftedId} - -"
   ];
 
   containers.hermes = addresses // {
