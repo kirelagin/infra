@@ -21,6 +21,7 @@ let
   desktopPluginsDir = "${guestHome}/desktop-plugins";
   # Reserve this 64 Ki-ID range for Hermes on Bruna, above nspawn's pick range.
   privateUsersBase = 1879048192;
+  gatewayOOMScoreAdjust = -900;
   hermesId = 976;
   hermesUserManager = "user@${toString hermesId}.service";
   shiftedId = toString (privateUsersBase + hermesId);
@@ -166,6 +167,9 @@ in
       imports = [ flakes.hermes-agent.nixosModules.default ];
 
       system.stateVersion = "26.05";
+      # Guest PID 1 inherits the host launch score. Keep other services at the
+      # normal score unless they explicitly opt in to protection.
+      systemd.settings.Manager.DefaultOOMScoreAdjust = 0;
       networking.nameservers = nameservers;
       networking.firewall.interfaces.eth0.allowedTCPPorts = [ webappPort ];
       nix.enable = false;
@@ -203,8 +207,26 @@ in
         enable = true;
         # Upstream uses group-writable config when the guest CLI is installed.
         addToSystemPackages = true;
-        package = upstreamPackage.override {
+        package = upstreamPackage.override (old: {
           version = hermesVersion;
+          # Patch the Python package built by uv2nix, not the outer wrapper,
+          # which only assembles the already-built virtual environment.
+          uv2nix = lib.updateManyAttrsByPath [
+            {
+              path = [ "lib" "workspace" "loadWorkspace" ];
+              update = loadWorkspace: args:
+                let workspace = loadWorkspace args;
+                in workspace // {
+                  mkPyprojectOverlay = options: final: prev:
+                    let packages = workspace.mkPyprojectOverlay options final prev;
+                    in packages // lib.optionalAttrs (packages ? hermes-agent) {
+                      hermes-agent = packages.hermes-agent.overrideAttrs (attrs: {
+                        patches = (attrs.patches or [ ]) ++ [ ../../patches/hermes-agent/reset-tool-oom-score.patch ];
+                      });
+                    };
+                };
+            }
+          ] old.uv2nix;
           # Use the guest's stable tools instead of upstream's binary bundles.
           pmPackages = {
             ffmpeg = pkgs.ffmpeg-headless;
@@ -213,7 +235,7 @@ in
             pnpm = pkgs.pnpm_12;
             inherit (upstreamPackage) python;
           };
-        };
+        });
         workingDirectory = workspaceDir;
         extraPackages = [ pkgs.nix ];
         extraPlugins = [ advancedDelegation heraldPush ];
@@ -296,6 +318,7 @@ in
         after = [ "hermes-home-setup.service" ];
         serviceConfig = {
           OOMPolicy = "continue";  # A tool subprocess being OOM-killed must not stop the gateway.
+          OOMScoreAdjust = gatewayOOMScoreAdjust;
           ReadWritePaths = [ dataDir ];
           SupplementaryGroups = [ "systemd-journal" ];
         };
@@ -310,6 +333,9 @@ in
   };
 
   systemd.services."container@hermes".serviceConfig = {
+    # Seed the inherited floor on the host; the guest's private user
+    # namespace cannot lower it on its own.
+    OOMScoreAdjust = gatewayOOMScoreAdjust;
     MemoryMax = "1G";
     MemorySwapMax = "2G";
   };

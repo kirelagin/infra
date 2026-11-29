@@ -1,0 +1,90 @@
+diff --git a/hermes_platform/oom.py b/hermes_platform/oom.py
+new file mode 100644
+index 0000000000..49ce74d777
+--- /dev/null
++++ b/hermes_platform/oom.py
+@@ -0,0 +1,19 @@
++"""Linux launch policy for expendable local tool processes."""
++
++import os
++import sys
++
++# Use a non-interactive shell and only builtins: adjust this child before the
++# payload (or its shell startup files) can fork. exec keeps the original PID,
++# process group, and file descriptors, without Python's unsafe preexec_fn.
++_RESET_OOM_SCORE = r'''
++printf '%s\n' 0 2>/dev/null > /proc/self/oom_score_adj || :
++exec "$@"
++'''
++
++
++def reset_oom_score(argv: list[str]) -> list[str]:
++    """Reset the tool's inherited OOM adjustment without changing its parent."""
++    if sys.platform != "linux" or not os.access("/bin/sh", os.X_OK):
++        return argv
++    return ["/bin/sh", "-c", _RESET_OOM_SCORE, "hermes-oom", *argv]
+diff --git a/tools/code_kernel.py b/tools/code_kernel.py
+index b373727f56..7817304271 100644
+--- a/tools/code_kernel.py
++++ b/tools/code_kernel.py
+@@ -38,6 +38,7 @@ from pathlib import Path
+ from typing import Any, Callable, Dict, List, Optional, Tuple
+
+ from agent import deadline as agent_deadline
++from hermes_platform.oom import reset_oom_score
+
+ logger = logging.getLogger(__name__)
+
+@@ -708,7 +709,8 @@ def _spawn(kernel: SessionKernel, *, child_python: str, child_cwd: str,
+     from hermes_cli.process_identity import spawn_owned
+     try:
+         kernel.proc = spawn_owned(
+-            [child_python, os.path.join(kernel.tmpdir, "hermes_kernel_runner.py")], purpose="code-kernel",
++            reset_oom_score([child_python, os.path.join(kernel.tmpdir, "hermes_kernel_runner.py")]),
++            purpose="code-kernel",
+             # Strict mode passes an empty cwd: the kernel's staging dir plays the per-call tmpdir's role.
+             cwd=child_cwd or kernel.tmpdir, env=child_env,
+             stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE,
+diff --git a/tools/environments/local.py b/tools/environments/local.py
+index 9d4020e0b3..7d11a870b2 100644
+--- a/tools/environments/local.py
++++ b/tools/environments/local.py
+@@ -18,6 +18,7 @@ from collections.abc import Mapping
+ from pathlib import Path
+
+ from hermes_constants import get_process_hermes_home
++from hermes_platform.oom import reset_oom_score
+ from tools.environments.base import BaseEnvironment, _SHELL_ENV_NAME_RE
+ from tools.environments.base_output import _pipe_stdin
+ from hermes_cli._subprocess_compat import windows_hide_flags
+@@ -1288,7 +1289,7 @@ class LocalEnvironment(BaseEnvironment):
+         # its group to the owner-death supervisor and _wait_for_process releases it.
+         try:
+             proc = subprocess.Popen(
+-                args, text=True, env=run_env, encoding="utf-8", errors="replace",
++                reset_oom_score(args), text=True, env=run_env, encoding="utf-8", errors="replace",
+                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                 stdin=subprocess.PIPE if stdin_data is not None else subprocess.DEVNULL,
+                 # detached-spawn: ok — owned via own_process_groups right below
+diff --git a/tools/process_registry.py b/tools/process_registry.py
+index c737618053..e942bd4ba7 100644
+--- a/tools/process_registry.py
++++ b/tools/process_registry.py
+@@ -20,6 +20,8 @@ import time
+ import uuid
+ from pathlib import Path
+
++from hermes_platform.oom import reset_oom_score
++
+ _IS_WINDOWS = platform.system() == "Windows"
+ # systemd transient scopes exist only on Linux; gate every scope-path branch on this
+ # (not merely "not Windows") so macOS and other POSIX platforms never touch systemd.
+@@ -1114,7 +1116,7 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
+         sourced, user tools on PATH), wrapped in a transient systemd scope when we are
+         the supervised gateway (own cgroup: an OOM kills only the worker, not the
+         gateway and its messaging control plane)."""
+-        argv = [_find_shell(), "-lic", f"set +m; {safe_command}"]
++        argv = reset_oom_score([_find_shell(), "-lic", f"set +m; {safe_command}"])
+         # This applies to both pipe mode and the PTY path above. See #70716.
+         in_supervised_gateway = _IS_LINUX and _is_supervised_gateway_process()
+         if in_supervised_gateway and _systemd_run_user_scope_available():
