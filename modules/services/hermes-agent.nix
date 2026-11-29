@@ -336,7 +336,7 @@ in
     # Seed the inherited floor on the host; the guest's private user
     # namespace cannot lower it on its own.
     OOMScoreAdjust = gatewayOOMScoreAdjust;
-    MemoryMax = "1G";
+    MemoryMax = "1.5G";
     MemorySwapMax = "2G";
   };
 
