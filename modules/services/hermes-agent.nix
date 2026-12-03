@@ -230,6 +230,24 @@ in
         addToSystemPackages = true;
         package = upstreamPackage.override (old: {
           version = hermesVersion;
+          # v0.23.6's shared pnpm store hash is stale. Intercept only its
+          # lib.nix fetcher, preserving all other callPackage wiring and args.
+          # Drop this workaround when updating beyond the affected release.
+          callPackage = if hermesVersion == "0.23.6" then
+            path: args:
+              if toString path == "${flakes.hermes-agent}/nix/lib.nix" then
+                old.callPackage path (args // {
+                  fetchPnpmDeps = attrs:
+                    if attrs.hash != "sha256-8JPO+5OnNHoz6gW6bgaCWo59i1wy2sqFY2yQoRudU/k=" then
+                      throw "Hermes v0.23.6 pnpm hash changed; review the local workaround"
+                    else
+                      (old.callPackage ({ fetchPnpmDeps }: fetchPnpmDeps) { }) (attrs // {
+                        hash = "sha256-qdy4ga02l4PsI3Ggo8E6W1wihgCQVsLf3MNZhik47HU=";
+                      });
+                })
+              else
+                old.callPackage path args
+          else old.callPackage;
           # Patch the Python package built by uv2nix, not the outer wrapper,
           # which only assembles the already-built virtual environment.
           uv2nix = lib.updateManyAttrsByPath [
