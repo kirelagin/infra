@@ -29,6 +29,21 @@
   systemd.services.gitolite-init = {
     requires = [ "gitolite-state-directory.service" ];
     after = [ "gitolite-state-directory.service" ];
+    preStart = let
+      gitConfig = pkgs.writeText "gitolite-gitconfig" ''
+        [init]
+          defaultBranch = main
+      '';
+    in ''
+      configDir=${lib.escapeShellArg "${config.services.gitolite.dataDir}/.config/git"}
+      configFile="$configDir/config"
+      ${pkgs.coreutils}/bin/install -d -m 0700 "$configDir"
+      if [ -e "$configFile" ] && [ ! -L "$configFile" ]; then
+        echo "Refusing to replace existing Gitolite Git config" >&2
+        exit 1
+      fi
+      ${pkgs.coreutils}/bin/ln -sfn ${gitConfig} "$configFile"
+    '';
   };
 
   backups.paths = [ config.services.gitolite.dataDir ];
