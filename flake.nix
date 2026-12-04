@@ -99,6 +99,7 @@
           ] ++ (with self.nixosModules.services; [
             authelia
             backups
+            gitolite
             hermes-agent
             mail
             nextcloud
@@ -211,6 +212,7 @@
       services = {
         authelia = import ./modules/services/authelia.nix;
         backups = import ./modules/services/backups.nix;
+        gitolite = import ./modules/services/gitolite.nix;
         hermes-agent = import ./modules/services/hermes-agent.nix;
         home-assistant = import ./modules/services/home-assistant.nix;
         homedns = import ./modules/services/homedns.nix;

@@ -108,7 +108,10 @@ in
       pruneOpts = [];
     }) cfg.streams;
 
-    systemd = lib.mkIf (cfg.streams != {} && config.services.restic.backups.backup.timerConfig != null) {
+    systemd = lib.mkMerge [ {
+      # Wait for the filesystems containing the configured backup paths.
+      services.restic-backups-backup.unitConfig.RequiresMountsFor = cfg.paths;
+    } (lib.mkIf (cfg.streams != {} && config.services.restic.backups.backup.timerConfig != null) {
       timers.restic-backups-backup.timerConfig.Unit = "restic-backups-run.service";
       services.restic-backups-run = {
         description = "Run file and streamed Restic backups";
@@ -122,7 +125,7 @@ in
           exit "$failed"
         '';
       };
-    };
+    }) ];
   };
 }
 
