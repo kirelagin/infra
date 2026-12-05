@@ -131,6 +131,9 @@ in
   services.nginx.virtualHosts.${webappHost} = {
     forceSSL = true;
     enableACME = true;
+    extraConfig = ''
+      client_max_body_size 64m;
+    '';
     locations."/" = {
       proxyPass = "http://${addresses.localAddress}:${toString webappPort}";
       proxyWebsockets = true;
