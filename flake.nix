@@ -99,6 +99,7 @@
           ] ++ (with self.nixosModules.services; [
             authelia
             backups
+            cgit
             gitolite
             hermes-agent
             mail
@@ -212,6 +213,7 @@
       services = {
         authelia = import ./modules/services/authelia.nix;
         backups = import ./modules/services/backups.nix;
+        cgit = import ./modules/services/cgit.nix;
         gitolite = import ./modules/services/gitolite.nix;
         hermes-agent = import ./modules/services/hermes-agent.nix;
         home-assistant = import ./modules/services/home-assistant.nix;
