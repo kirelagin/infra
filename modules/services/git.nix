@@ -64,11 +64,12 @@ in
   services.cgit.${hostname} = {
     enable = true;
     inherit (gitolite) user group;
-    repos.infra.path = "${gitolite.dataDir}/repositories/kirelagin/infra.git";
+    scanPath = "${gitolite.dataDir}/repositories";
     gitHttpBackend.enable = false;
     settings = {
       enable-http-clone = false;
       enable-html-serving = false;
+      remove-suffix = true;
     };
   };
 
