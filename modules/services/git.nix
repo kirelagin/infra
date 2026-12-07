@@ -9,7 +9,7 @@ let
   authelia = config.services.authelia.instances.main;
   authAddress = lib.removeSuffix "/" (lib.removePrefix "tcp://" authelia.settings.server.address);
   authLocation = "/_authelia/authz";
-  # CGit GitHub-Theme (AGPL-3.0); use only its stylesheet, not the optional scripts.
+  # CGit GitHub-Theme (AGPL-3.0).
   cgitThemeArchive = pkgs.fetchurl {
     url = "https://www.hackitu.de/cgithub/cgithub.tar.gz";
     hash = "sha256-M4eHre7MEKfWwRDhYmIOi3t7/4bliJBSy9ZtKN6hvh0=";
@@ -17,9 +17,39 @@ let
   cgitThemeCss = pkgs.runCommand "cgit-theme.css" { } ''
     tar -xOzf ${cgitThemeArchive} cgithub/theme.css > "$out"
   '';
+  highlightArchive = pkgs.fetchurl {
+    url = "https://registry.npmjs.org/@highlightjs/cdn-assets/-/cdn-assets-11.11.1.tgz";
+    hash = "sha256-KKBr9uvMIhjG6EK9tPHINTUIqMraWehREPkYkvVyYZU=";
+  };
+  highlightInit = pkgs.writeText "cgit-highlight-init.js" ''
+    const blob = document.querySelector('#cgit table.blob td.lines pre code');
+    const filename = document.querySelector('#cgit div.path a:last-child')?.textContent;
+    if (blob) {
+        const extension = filename?.split('.').pop();
+        if (extension && hljs.getLanguage(extension)) blob.classList.add('language-' + extension);
+        hljs.highlightElement(blob);
+    }
+    document.querySelectorAll('#cgit .markdown-body pre code').forEach(block => hljs.highlightElement(block));
+  '';
+  cgitHighlighting = pkgs.runCommand "cgit-highlighting" { } ''
+    mkdir -p "$out"
+    tar -xzf ${highlightArchive} -C "$out" --strip-components=1 \
+      package/LICENSE package/highlight.min.js package/styles/github.min.css package/styles/github-dark.min.css
+    cp ${highlightInit} "$out/init.js"
+  '';
   cgitThemeHead = pkgs.writeText "cgit-theme-head.html" ''
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/cgit-highlighting/styles/github.min.css" media="(prefers-color-scheme: light)">
+    <link rel="stylesheet" href="/cgit-highlighting/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
     <link rel="stylesheet" href="/cgit-theme.css">
+    <script defer src="/cgit-highlighting/highlight.min.js"></script>
+    <script defer src="/cgit-highlighting/init.js"></script>
+  '';
+  cgitReadme = pkgs.writeShellScript "cgit-readme" ''
+    set -e
+    printf '%s\n' '<div class="markdown-body">'
+    ${lib.getExe pkgs.cmark-gfm} --validate-utf8 -e table -e strikethrough -e autolink -e tasklist
+    printf '%s\n' '</div>'
   '';
 in
 {
@@ -79,9 +109,11 @@ in
     scanPath = "${gitolite.dataDir}/repositories";
     gitHttpBackend.enable = false;
     settings = {
+      about-filter = "${cgitReadme}";
       enable-http-clone = false;
       enable-html-serving = false;
       head-include = "${cgitThemeHead}";
+      readme = [ ":README.md" ":README.markdown" ];
       remove-suffix = true;
       section-from-path = 1;
     };
@@ -114,6 +146,7 @@ in
       error_page 401 =302 $cgit_login_url;
     '';
     locations."= /cgit-theme.css".alias = "${cgitThemeCss}";
+    locations."^~ /cgit-highlighting/".alias = "${cgitHighlighting}/";
     locations."= ${authLocation}" = {
       proxyPass = "http://${authAddress}/api/authz/auth-request";
       recommendedProxySettings = false;
