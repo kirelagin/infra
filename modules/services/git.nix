@@ -9,6 +9,18 @@ let
   authelia = config.services.authelia.instances.main;
   authAddress = lib.removeSuffix "/" (lib.removePrefix "tcp://" authelia.settings.server.address);
   authLocation = "/_authelia/authz";
+  # CGit GitHub-Theme (AGPL-3.0); use only its stylesheet, not the optional scripts.
+  cgitThemeArchive = pkgs.fetchurl {
+    url = "https://www.hackitu.de/cgithub/cgithub.tar.gz";
+    hash = "sha256-M4eHre7MEKfWwRDhYmIOi3t7/4bliJBSy9ZtKN6hvh0=";
+  };
+  cgitThemeCss = pkgs.runCommand "cgit-theme.css" { } ''
+    tar -xOzf ${cgitThemeArchive} cgithub/theme.css > "$out"
+  '';
+  cgitThemeHead = pkgs.writeText "cgit-theme-head.html" ''
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/cgit-theme.css">
+  '';
 in
 {
   services.gitolite = {
@@ -69,6 +81,7 @@ in
     settings = {
       enable-http-clone = false;
       enable-html-serving = false;
+      head-include = "${cgitThemeHead}";
       remove-suffix = true;
       section-from-path = 1;
     };
@@ -100,6 +113,7 @@ in
       auth_request_set $cgit_login_url $upstream_http_location;
       error_page 401 =302 $cgit_login_url;
     '';
+    locations."= /cgit-theme.css".alias = "${cgitThemeCss}";
     locations."= ${authLocation}" = {
       proxyPass = "http://${authAddress}/api/authz/auth-request";
       recommendedProxySettings = false;
