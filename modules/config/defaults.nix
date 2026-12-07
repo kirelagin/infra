@@ -42,9 +42,6 @@
 
     networking.useDHCP = lib.mkDefault true;
 
-    # Disable search domain list
-    networking.search = [ "." ];
-
     # Use CloudFlare DNS
     networking.nameservers = lib.mkDefault [
       "1.1.1.1"
