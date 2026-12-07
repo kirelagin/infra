@@ -70,6 +70,7 @@ in
       enable-http-clone = false;
       enable-html-serving = false;
       remove-suffix = true;
+      section-from-path = 1;
     };
   };
 
