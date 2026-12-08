@@ -17,12 +17,11 @@ in
 
     services.nextcloud = {
       enable = true;
-      package = pkgs.nextcloud34;
+      package = pkgs.nextcloud35;
       hostName = "cloud.s.kir.elagin.me";
       https = true;
 
       home = "/mnt/data/nextcloud";
-      config.adminpassFile = config.secrets.secrets.nextcloud-admin.path;
       config.dbtype = "pgsql";
       database.createLocally = true;
       configureRedis = true;
@@ -110,11 +109,6 @@ in
     # HACK: for memories
     systemd.services.nextcloud-cron = {
       path = [pkgs.perl];
-    };
-
-    secrets.secrets.nextcloud-admin = {
-      owner = "nextcloud";
-      group = "nextcloud";
     };
 
     services.nginx.virtualHosts.${config.services.nextcloud.hostName} = {

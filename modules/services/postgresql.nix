@@ -12,7 +12,10 @@
       }
     ];
 
-    services.postgresql.enable = true;
+    services.postgresql = {
+      enable = true;
+      package = pkgs.postgresql_18;
+    };
 
     backups.streams.postgresql = {
       filename = "postgresql-dumpall.sql";

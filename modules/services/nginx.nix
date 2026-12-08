@@ -17,7 +17,6 @@
       recommendedTlsSettings = true;
       sslProtocols = "TLSv1.3";
       sslCiphers = null;
-      sslDhparam = true;
     };
 
     networking.firewall.allowedTCPPorts = [

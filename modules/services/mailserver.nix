@@ -33,10 +33,10 @@
 
       x509.useACMEHost = config.mailserver.fqdn;
 
-      enableImap = true;
-      enableImapSsl = true;
-
-      localDnsResolver = false;
+      listeners = {
+        imap.enable = true;
+        imaps.enable = true;
+      };
 
       dmarcReporting = {
         enable = true;
