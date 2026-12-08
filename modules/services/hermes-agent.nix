@@ -76,30 +76,7 @@ let
     tmp=$(${pkgs.coreutils}/bin/mktemp -d -- "${workspaceDir}/.hermes-backup.XXXXXXXXXX")
     trap '${pkgs.coreutils}/bin/rm -rf -- "$tmp"' EXIT
     export HERMES_HOME=${guestHome} HOME=${guestHermes.stateDir} TMPDIR="$tmp" TZ=UTC
-    # Bundled skills can inherit Nix's pre-1980 store mtime. Match zipfile's
-    # year check, including its conversion of fractional seconds.
-    ${hermesPackage.hermesVenv}/bin/python3 - <<'PY'
-from calendar import timegm
-import os
-from pathlib import Path
-from stat import S_ISREG
-from time import localtime
 
-home = Path(os.environ['HERMES_HOME'])
-profiles = home / 'profiles'
-homes = [home, *(profiles.glob('*') if not profiles.is_symlink() else ())]
-normalized = timegm((1980, 1, 2, 0, 0, 0)) * 10**9
-for profile in homes:
-    skills = profile / 'skills'
-    if profile.is_symlink() or skills.is_symlink():
-        continue
-    for directory, _, files in os.walk(skills):
-        for name in files:
-            path = Path(directory) / name
-            info = path.lstat()
-            if S_ISREG(info.st_mode) and not 1980 <= localtime(info.st_mtime).tm_year <= 2107:
-                os.utime(path, ns=(info.st_atime_ns, normalized), follow_symlinks=False)
-PY
     ${lib.getExe hermesPackage} \
       backup --output "$tmp/hermes.zip" >&2
     ${pkgs.coreutils}/bin/cat -- "$tmp/hermes.zip"
@@ -263,7 +240,10 @@ in
                     let packages = workspace.mkPyprojectOverlay options final prev;
                     in packages // lib.optionalAttrs (packages ? hermes-agent) {
                       hermes-agent = packages.hermes-agent.overrideAttrs (attrs: {
-                        patches = (attrs.patches or [ ]) ++ [ ../../patches/hermes-agent/reset-tool-oom-score.patch ];
+                        patches = (attrs.patches or [ ]) ++ [
+                          ../../patches/hermes-agent/reset-tool-oom-score.patch
+                          ../../patches/hermes-agent/clamp-backup-zip-timestamps.patch
+                        ];
                       });
                     };
                 };
