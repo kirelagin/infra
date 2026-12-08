@@ -56,7 +56,7 @@ in
         mail_smtpmode = "sendmail";
         mail_sendmailmode = "pipe";
 
-        # Enable HEIC previews
+        # Keep the default providers alongside the extra media formats.
         enabledPreviewProviders = [
           # Text
           "OC\\Preview\\MarkDown"
@@ -67,7 +67,12 @@ in
           "OC\\Preview\\MP3"
 
           # Images
-          "OC\\Preview\\Krita"
+          # Nextcloud expands Image to its default image providers.
+          "OC\\Preview\\Image"
+          "OC\\Preview\\HEIC"
+
+          # Video
+          "OC\\Preview\\Movie"
         ];
 
         # Fix paths used by apps
