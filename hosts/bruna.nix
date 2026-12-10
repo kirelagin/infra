@@ -1,17 +1,31 @@
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 
 {
   boot.loader.grub.enable = true;
   boot.loader.grub.device = "/dev/vda";
+  boot.loader.grub.copyKernels = true;
+  boot.loader.grub.configurationLimit = 3;
 
   boot.initrd.availableKernelModules =
     [ "ata_piix" "uhci_hcd" "virtio_pci" "sr_mod" "virtio_blk" ];
 
-  fileSystems = {
-    "/" = {
-      device = "/dev/disk/by-uuid/fe761ffe-ed1d-46c0-b7fc-7c75e004880b";
-      fsType = "ext4";
+  fileSystems = let
+    subvolume = name: {
+      device = "/dev/disk/by-uuid/37618981-47f1-4d42-890e-ce6492b9972a";
+      fsType = "btrfs";
+      options = [ "subvol=@${name}" "compress=zstd" "noatime" ];
     };
+  in {
+    "/boot" = {
+      device = "/dev/disk/by-label/BOOT";
+      fsType = "vfat";
+      options = [ "noatime" "umask=0077" ];
+    };
+    "/" = subvolume "root";
+    "/home" = subvolume "home";
+    "/nix" = subvolume "nix";
+    "/var" = subvolume "var";
+    "/run/swap" = subvolume "swap";
     "/mnt" = {
       device = "/dev/disk/by-uuid/581d2578-7695-4569-92b7-8557d7606417";
       fsType = "btrfs";
@@ -20,7 +34,7 @@
   };
 
   swapDevices = [
-    { device = "/dev/disk/by-uuid/cb76b10f-d2eb-402c-aa11-d35f2edacfee"; }
+    { device = "/run/swap/swapfile"; }
   ];
 
   colour.css = "#904000";
