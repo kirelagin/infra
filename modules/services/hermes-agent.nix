@@ -7,6 +7,7 @@
 let
   hostHome = "/mnt/state/hermes/home";
   workspaceDir = "/mnt/state/hermes/workspace";
+  gcRootsDir = "/mnt/state/hermes/gcroots";
   dataDir = "/mnt/data/hermes";
   pagesDir = "${dataDir}/pages";
   workspaceInstructions = pkgs.writeText "hermes-workspace-AGENTS.md" ''
@@ -135,6 +136,7 @@ in
   };
 
   systemd.tmpfiles.rules = map (path: "d ${path} 0750 ${shiftedId} ${shiftedId} - -") [ hostHome workspaceDir dataDir ] ++ [
+    "d ${gcRootsDir} 0700 ${shiftedId} ${shiftedId} - -"
     "C ${workspaceDir}/AGENTS.md 0640 ${shiftedId} ${shiftedId} - ${workspaceInstructions}"
     # Traverse the parent without granting nginx permission to list it. Only
     # published files and directories should be made readable by the publisher.
@@ -149,7 +151,8 @@ in
     privateUsers = privateUsersBase;
     # Fixed UID ranges otherwise default to no root image ownership adjustment.
     extraFlags = [ "--private-users-ownership=auto" ];
-    bindMounts = lib.genAttrs [ workspaceDir dataDir ] (_: { isReadOnly = false; }) // {
+    # The host Nix daemon must resolve the same absolute root path as the guest.
+    bindMounts = lib.genAttrs [ workspaceDir dataDir gcRootsDir ] (_: { isReadOnly = false; }) // {
       ${guestHome} = {
         hostPath = hostHome;
         isReadOnly = false;
@@ -341,7 +344,7 @@ in
         serviceConfig = {
           OOMPolicy = "continue";  # A tool subprocess being OOM-killed must not stop the gateway.
           OOMScoreAdjust = gatewayOOMScoreAdjust;
-          ReadWritePaths = [ dataDir ];
+          ReadWritePaths = [ dataDir gcRootsDir ];
           SupplementaryGroups = [ "systemd-journal" ];
         };
         environment = {
