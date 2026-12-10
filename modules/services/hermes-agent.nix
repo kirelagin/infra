@@ -11,6 +11,9 @@ let
   hostGcRootsDir = "/nix/var/nix/gcroots/hermes";
   dataDir = "/mnt/data/hermes";
   pagesDir = "${dataDir}/pages";
+  favicon = pkgs.runCommand "hermes-favicon.png" { } ''
+    ${lib.getExe pkgs.librsvg} --output "$out" ${./hermes-favicon.svg}
+  '';
   workspaceInstructions = pkgs.writeText "hermes-workspace-AGENTS.md" ''
     # Workspace storage
 
@@ -118,6 +121,7 @@ in
       proxyWebsockets = true;
       recommendedProxySettings = true;
     };
+    locations."= /apple-touch-icon.png".alias = "${favicon}";
   };
 
   # Only the explicitly published tree is exposed; no directory listings or

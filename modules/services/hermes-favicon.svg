@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 40 40">
+  <!-- SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/> -->
+  <!-- SPDX-License-Identifier: MPL-2.0 -->
+  <path fill="#4b94dd" stroke="#4b94dd" stroke-width="2" stroke-linejoin="round"
+        d="M20 3.5 34.5 11.75v16.5L20 36.5 5.5 28.25v-16.5Z"/>
+  <g fill="#fff">
+    <ellipse cx="15.4" cy="17.2" rx="2.2" ry="2.3"/>
+    <ellipse cx="24.6" cy="17.2" rx="2.2" ry="2.3"/>
+  </g>
+  <g fill="#000">
+    <circle cx="14.8" cy="16.5" r=".65"/>
+    <circle cx="24" cy="16.5" r=".65"/>
+  </g>
+</svg>
