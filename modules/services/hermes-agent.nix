@@ -8,6 +8,7 @@ let
   hostHome = "/mnt/state/hermes/home";
   workspaceDir = "/mnt/state/hermes/workspace";
   gcRootsDir = "/mnt/state/hermes/gcroots";
+  hostGcRootsDir = "/nix/var/nix/gcroots/hermes";
   dataDir = "/mnt/data/hermes";
   pagesDir = "${dataDir}/pages";
   workspaceInstructions = pkgs.writeText "hermes-workspace-AGENTS.md" ''
@@ -143,6 +144,24 @@ in
     "a+ ${dataDir} - - - - user:${config.services.nginx.user}:--x"
     "d ${pagesDir} 0755 ${shiftedId} ${shiftedId} - -"
   ];
+
+  # Nix scans real subdirectories of gcroots, not symlinks to directories.
+  systemd.mounts = [
+    {
+      what = gcRootsDir;
+      where = hostGcRootsDir;
+      type = "none";
+      # nofail keeps local-fs.target from waiting on this post-tmpfiles mount.
+      options = "bind,ro,nofail";
+      wantedBy = [ "multi-user.target" ];
+      requires = [ "systemd-tmpfiles-setup.service" ];
+      after = [ "systemd-tmpfiles-setup.service" ];
+      unitConfig.RequiresMountsFor = gcRootsDir;
+    }
+  ];
+
+  systemd.services.nix-gc.unitConfig.RequiresMountsFor =
+    lib.mkIf config.nix.gc.automatic hostGcRootsDir;
 
   containers.hermes = addresses // {
     autoStart = true;
@@ -357,12 +376,15 @@ in
     };
   };
 
-  systemd.services."container@hermes".serviceConfig = {
-    # Seed the inherited floor on the host; the guest's private user
-    # namespace cannot lower it on its own.
-    OOMScoreAdjust = gatewayOOMScoreAdjust;
-    MemoryMax = "1.5G";
-    MemorySwapMax = "2G";
+  systemd.services."container@hermes" = {
+    unitConfig.RequiresMountsFor = hostGcRootsDir;
+    serviceConfig = {
+      # Seed the inherited floor on the host; the guest's private user
+      # namespace cannot lower it on its own.
+      OOMScoreAdjust = gatewayOOMScoreAdjust;
+      MemoryMax = "1.5G";
+      MemorySwapMax = "2G";
+    };
   };
 
   backups.streams.hermes = {
