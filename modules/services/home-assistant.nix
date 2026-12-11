@@ -13,8 +13,8 @@ let
   images = {
     ha = {
       imageName = "homeassistant/home-assistant";
-      imageDigest = "sha256:612d76760b544cb40b7ba01387fdac964c59a6a550a50a4d30b4773c822d2918";
-      sha256 = "sha256-dHdwjvN606tvv9uhlR9EYckanaXy+HlR2tg/nNiR2js=";
+      imageDigest = "sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d";
+      sha256 = "sha256-9KUs8VE6UivyEY2DpMJZAEQ2zO7qDjqV90YQS3GLRjw=";
     };
     #zwave-js-ui = {
     #  imageName = "zwavejs/zwave-js-ui";
