@@ -285,7 +285,11 @@ in
           };
         });
         workingDirectory = workspaceDir;
-        extraPackages = [ pkgs.nix ];
+        extraPackages = with pkgs; [
+          nix
+          librsvg  # vision_analyze: SVG rasterisation
+          poppler-utils  # read_file: PDF text coverage checks
+        ];
         extraPlugins = [ advancedDelegation heraldPush ];
         # Install ordinary files with fresh mtimes for ZIP backup. Hermes can
         # then publish the writable Desktop copy and stamp its pairing marker.
