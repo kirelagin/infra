@@ -31,6 +31,12 @@
       # matches case insensitive for lowercase
       zstyle ':completion:*' matcher-list 'm:{[:lower:]}={[:upper:]}'
 
+      # Try the directory as typed before searching for alternative paths.
+      zstyle ':completion:*' completer _complete:exact-path _complete _ignored
+      zstyle ':completion:*:exact-path:*:*:paths' path-completion false
+      # Show the matching suffixes when the fallback finds ambiguous paths.
+      zstyle ':completion:*:complete:*:*:paths' list-suffixes true
+
       # pasting with tabs doesn’t perform completion
       zstyle ':completion:*' insert-tab pending
 
