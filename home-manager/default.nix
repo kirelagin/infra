@@ -15,7 +15,6 @@
     ./lldb.nix
     ./mail.nix
     ./nvim.nix
-    ./opencode.nix
     ./pandoc.nix
     ./pi.nix
     ./python.nix
