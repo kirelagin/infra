@@ -29,8 +29,10 @@
   programs.msmtp.enable = true;
   programs.notmuch = {
     enable = true;
-    new.tags = [ "new" ];
-    new.ignore = [ "/.*[.](json|lock|bak)$/" ];
+    settings = {
+      new.tags = [ "new" ];
+      new.ignore = [ "/.*[.](json|lock|bak)$/" ];
+    };
     hooks.preNew = "mbsync --all";
     hooks.postNew = "afew --tag --new";
   };

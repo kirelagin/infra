@@ -101,6 +101,8 @@
   programs.nushell = {
     enable = true;
 
+    loadSessionVariables = true;
+
     shellAliases = {
       e = "nvim";
     };
