@@ -7,8 +7,14 @@ let
   hostname = "git.s.${config.networking.domain}";
   gitolite = config.services.gitolite;
   authelia = config.services.authelia.instances.main;
-  authAddress = lib.removeSuffix "/" (lib.removePrefix "tcp://" authelia.settings.server.address);
-  authLocation = "/_authelia/authz";
+  inherit (authelia.settings.identity_providers.oidc) lifespans;
+  proxy = config.services.oauth2-proxy;
+  oauthLocation = {
+    proxyPass = proxy.httpAddress;
+    recommendedProxySettings = true;
+    extraConfig = "auth_request off;";
+  };
+  scopes = [ "openid" "profile" "email" "offline_access" ];
   # CGit GitHub-Theme (AGPL-3.0).
   cgitThemeArchive = pkgs.fetchurl {
     url = "https://www.hackitu.de/cgithub/cgithub.tar.gz";
@@ -129,26 +135,106 @@ in
     };
   };
 
-  services.authelia.instances.main.settings.access_control.rules = [
+  # The client ID binds the refresh grant. Only the cookie key must survive
+  # a reboot; keep the client secret stable across independent service restarts.
+  systemd.services.cgit-credentials = let
+    consumers = [ "authelia-main.service" "oauth2-proxy.service" ];
+  in {
+    description = "Prepare cgit OIDC credentials";
+    requiredBy = consumers;
+    before = consumers;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      RuntimeDirectory = "cgit-oidc";
+      RuntimeDirectoryMode = "0700";
+      RuntimeDirectoryPreserve = "yes";
+      StateDirectory = "cgit-oidc";
+      StateDirectoryMode = "0700";
+      UMask = "0077";
+    };
+    path = [ pkgs.openssl pkgs.coreutils ];
+    script = ''
+      set -euo pipefail
+      cd "$RUNTIME_DIRECTORY"
+      if [[ ! -e client ]]; then
+        openssl rand -hex 32 | tr -d '\n' > client.new
+        mv client.new client
+      fi
+      openssl passwd -6 -stdin < client > verifier
+
+      cd "$STATE_DIRECTORY"
+      if [[ ! -e cookie ]]; then
+        openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n' > cookie.new
+        mv cookie.new cookie
+      fi
+    '';
+  };
+
+  systemd.services.authelia-main.serviceConfig.LoadCredential = [ "cgit-verifier:/run/cgit-oidc/verifier" ];
+
+  services.authelia.instances.main.settings.identity_providers.oidc.clients = [
     {
-      domain = hostname;
-      subject = "user:kirelagin";
-      policy = "two_factor";
+      client_id = proxy.clientID;
+      client_name = "cgit";
+      client_secret = ''{{ mustEnv "CREDENTIALS_DIRECTORY" | printf "%s/cgit-verifier" | secret }}'';
+      authorization_policy = "owner_only";
+      token_endpoint_auth_method = "client_secret_basic";
+      require_pkce = true;
+      pkce_challenge_method = "S256";
+      redirect_uris = [ proxy.redirectURL ];
+      grant_types = [ "authorization_code" "refresh_token" ];
+      response_types = [ "code" ];
+      inherit scopes;
     }
   ];
+
+  services.oauth2-proxy = {
+    enable = true;
+    provider = "oidc";
+    oidcIssuerUrl = (lib.head authelia.settings.session.cookies).authelia_url;
+    clientID = "cgit";
+    clientSecretFile = "/run/cgit-oidc/client";
+    redirectURL = "https://${hostname}/oauth2/callback";
+    scope = lib.concatStringsSep " " scopes;
+    email.domains = [ "*" ]; # Authelia enforces owner_only.
+    reverseProxy = true;
+    trustedProxyIP = [ "127.0.0.1" ];
+    upstream = "static://404";
+    cookie = {
+      name = "__Host-cgit";
+      secretFile = "/var/lib/cgit-oidc/cookie";
+      refresh = lifespans.access_token;
+      expire = lifespans.refresh_token;
+    };
+    extraConfig = {
+      code-challenge-method = "S256";
+      cookie-samesite = "lax";
+    };
+  };
 
   services.nginx.virtualHosts.${hostname} = {
     forceSSL = true;
     enableACME = true;
     extraConfig = ''
-      auth_request ${authLocation};
-      auth_request_set $cgit_login_url $upstream_http_location;
-      error_page 401 =302 $cgit_login_url;
+      auth_request /oauth2/auth;
+      auth_request_set $cgit_cookie $upstream_http_set_cookie;
+      add_header Set-Cookie $cgit_cookie always;
+      error_page 401 = /oauth2/start;
     '';
     locations."= /cgit-theme.css".alias = "${cgitThemeCss}";
     locations."^~ /cgit-highlighting/".alias = "${cgitHighlighting}/";
-    locations."= ${authLocation}" = {
-      proxyPass = "http://${authAddress}/api/authz/auth-request";
+    locations."= /oauth2/callback" = oauthLocation;
+    locations."= /oauth2/sign_out" = oauthLocation;
+    locations."= /oauth2/start" = oauthLocation // {
+      extraConfig = ''
+        internal;
+        auth_request off;
+        proxy_set_header X-Auth-Request-Redirect $request_uri;
+      '';
+    };
+    locations."= /oauth2/auth" = {
+      proxyPass = proxy.httpAddress;
       recommendedProxySettings = false;
       extraConfig = ''
         internal;
@@ -156,8 +242,9 @@ in
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Authorization "";
-        proxy_set_header X-Original-Method $request_method;
-        proxy_set_header X-Original-URL https://${hostname}$request_uri;
+        proxy_set_header Host ${hostname};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host ${hostname};
         proxy_set_header X-Forwarded-For $remote_addr;
       '';
     };

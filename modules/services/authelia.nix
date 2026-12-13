@@ -72,9 +72,10 @@ in
       notifier.filesystem.filename = "/var/lib/authelia-main/notifications.txt";
       identity_providers.oidc = {
         lifespans = {
-          access_token = "1d";
+          # Use hours for lifetimes shared with OAuth2 Proxy (Go durations).
+          access_token = "24h";
           id_token = "1d";
-          refresh_token = "14d";
+          refresh_token = "${toString (14 * 24)}h";
         };
         authorization_policies.owner_only = {
           default_policy = "deny";
