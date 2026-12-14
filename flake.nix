@@ -198,12 +198,15 @@
     homeConfigurations = {
       "kirelagin@kirFw" = mkHome {
         host = "kirFw";
-        extraModules = [{
+        extraModules = [({ pkgs, ... }: {
+          home.packages = [
+            (import ./pkgs/hermes-agent.nix { inherit pkgs; inherit (inputs) hermes-agent; }).hermesDesktop
+          ];
           kir.windowsVm = {
             enable = true;
             usbControllerPassthrough = "0000:c3:00.3";
           };
-        }];
+        })];
       };
     };
 
