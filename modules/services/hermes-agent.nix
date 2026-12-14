@@ -70,9 +70,6 @@ let
   readingWidth = pkgs.runCommand "hermes-reading-width" { } ''
     install -Dm644 ${../../pkgs/hermes-plugins/reading-width.js} "$out/plugin.js"
   '';
-  lock = lib.importJSON ../../flake.lock;
-  hermesInput = lock.nodes.${lock.nodes.${lock.root}.inputs.hermes-agent};
-  hermesVersion = lib.removePrefix "v" hermesInput.original.ref;
   hermesPackage = guestHermes.package;
   nameservers = lib.filter (address: !(lib.hasInfix ":" address)) config.networking.nameservers;
   exportInGuest = pkgs.writeShellScript "hermes-export" ''
@@ -184,7 +181,10 @@ in
 
     config = { config, pkgs, ... }:
     let
-      upstreamPackage = flakes.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      basePackage = import ../../pkgs/hermes-agent.nix {
+        inherit pkgs;
+        inherit (flakes) hermes-agent;
+      };
       gateway = config.systemd.services.hermes-agent;
       homeSetupScript = "${gateway.environment.HERMES_HOME}/home-setup.sh";
       # Keep this marker in the transient home, independent of XDG overrides.
@@ -234,26 +234,7 @@ in
         enable = true;
         # Upstream uses group-writable config when the guest CLI is installed.
         addToSystemPackages = true;
-        package = upstreamPackage.override (old: {
-          version = hermesVersion;
-          # v0.23.6's shared pnpm store hash is stale. Intercept only its
-          # lib.nix fetcher, preserving all other callPackage wiring and args.
-          # Drop this workaround when updating beyond the affected release.
-          callPackage = if hermesVersion == "0.23.6" then
-            path: args:
-              if toString path == "${flakes.hermes-agent}/nix/lib.nix" then
-                old.callPackage path (args // {
-                  fetchPnpmDeps = attrs:
-                    if attrs.hash != "sha256-8JPO+5OnNHoz6gW6bgaCWo59i1wy2sqFY2yQoRudU/k=" then
-                      throw "Hermes v0.23.6 pnpm hash changed; review the local workaround"
-                    else
-                      (old.callPackage ({ fetchPnpmDeps }: fetchPnpmDeps) { }) (attrs // {
-                        hash = "sha256-qdy4ga02l4PsI3Ggo8E6W1wihgCQVsLf3MNZhik47HU=";
-                      });
-                })
-              else
-                old.callPackage path args
-          else old.callPackage;
+        package = basePackage.override (old: {
           # Patch the Python package built by uv2nix, not the outer wrapper,
           # which only assembles the already-built virtual environment.
           uv2nix = lib.updateManyAttrsByPath [
@@ -275,14 +256,6 @@ in
                 };
             }
           ] old.uv2nix;
-          # Use the guest's stable tools instead of upstream's binary bundles.
-          pmPackages = {
-            ffmpeg = pkgs.ffmpeg-headless;
-            inherit (pkgs) ripgrep uv;
-            node = pkgs.nodejs_26;
-            pnpm = pkgs.pnpm_12;
-            inherit (upstreamPackage) python;
-          };
         });
         workingDirectory = workspaceDir;
         extraPackages = with pkgs; [
