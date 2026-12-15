@@ -352,6 +352,8 @@ in
           HERMES_MANAGED = lib.mkForce "false";
           NIX_REMOTE = "daemon";
           HERMES_MANAGED_DIR = "/etc/hermes";
+          BH_HOME = "${config.services.hermes-agent.stateDir}/.cache/browser-harness";
+          BREAKPAD_DUMP_LOCATION = "${config.services.hermes-agent.stateDir}/.cache/chromium/crash-reports";
         };
       };
     };
