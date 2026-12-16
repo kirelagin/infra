@@ -29,9 +29,10 @@ in {
     ];
 
     services.udev.extraRules = ''
-      # Allow wheel to set the battery charge capacity
-      SUBSYSTEM=="power_supply", RUN+="${pkgs.coreutils}/bin/chgrp -f wheel /sys%p/charge_control_end_threshold"
-      SUBSYSTEM=="power_supply", RUN+="${pkgs.coreutils}/bin/chmod -f  0660 /sys%p/charge_control_end_threshold"
+      # Grant wheel access when the battery hook has installed its threshold.
+      SUBSYSTEM=="power_supply", KERNEL=="BAT1", TEST=="charge_control_end_threshold", \
+        RUN+="${pkgs.coreutils}/bin/chgrp wheel /sys%p/charge_control_end_threshold", \
+        RUN+="${pkgs.coreutils}/bin/chmod 0660 /sys%p/charge_control_end_threshold"
     '';
 
     boot.initrd.luks.devices."root" = {
