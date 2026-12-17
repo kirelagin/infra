@@ -24,16 +24,16 @@ upstream.override (old: {
   };
 
   # The upstream hash is for its pinned pnpm, not nixpkgs’ pnpm 12.9.0.
-  callPackage = if version == "1.0.3" then
+  callPackage = if version == "1.0.6" then
     path: args:
       if toString path == "${hermes-agent}/nix/lib.nix" then
         old.callPackage path (args // {
           fetchPnpmDeps = attrs:
-            if attrs.hash != "sha256-H26S3SadVIuCGFLEbdGQocG0usEyxaaQ+g8R10zWoEU=" then
-              throw "Hermes v1.0.3 pnpm hash changed; review the local override"
+            if attrs.hash != "sha256-yTXKdx6TptAVSs7RJAe3wGVBnfvGR9lsGRs5FTuRcaM=" then
+              throw "Hermes v1.0.6 pnpm hash changed; review the local override"
             else
               (old.callPackage ({ fetchPnpmDeps }: fetchPnpmDeps) { }) (attrs // {
-                hash = "sha256-nnz1nvN9SUjiDt/Q8Uix1bZjilNI1D2VoJJuUfsg4fY=";
+                hash = "sha256-3qkK0BH9mGD5CwJlnP8gPwi5ZGd1EI5WXgClZ9bqhF0=";
               });
         })
       else

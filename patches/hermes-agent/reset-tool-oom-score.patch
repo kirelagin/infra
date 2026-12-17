@@ -25,15 +25,15 @@ new file mode 100644
 diff --git a/terminal_backends/local.py b/terminal_backends/local.py
 --- a/terminal_backends/local.py
 +++ b/terminal_backends/local.py
-@@ -23,6 +23,7 @@
+@@ -25,6 +25,7 @@
  from agent.turn_lineage import mark_turn_child_env
- from hermes_constants import get_process_hermes_home
+ from hermes_constants import get_hermes_home_override, get_process_hermes_home
  from hermes_constants_scratch import subtree_touched_since, written_since
 +from hermes_platform.oom import reset_oom_score
  from terminal_backends.environment import BaseEnvironment, _SHELL_ENV_NAME_RE
  from terminal_backends.environment_output import _pipe_stdin
  from hermes_cli._subprocess_compat import windows_hide_flags
-@@ -1632,7 +1633,7 @@
+@@ -1660,7 +1661,7 @@
              # Foreground parity with the background scope: an OOM/limit breach inside the
              # command must not take the gateway cgroup (and the messaging control plane)
              # down with it. See #70716.
@@ -42,7 +42,7 @@ diff --git a/terminal_backends/local.py b/terminal_backends/local.py
              proc = subprocess.Popen(
                  scoped_args, text=True, env=run_env, encoding="utf-8", errors="replace",
                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-@@ -1697,7 +1698,7 @@
+@@ -1725,7 +1726,7 @@
          ``_stop_long_lived`` kills the group and releases it."""
          from hermes_cli.process_identity import spawn_owned
          proc = spawn_owned(  # windows-footgun: ok — argv list, no shell; group kill gated on _IS_WINDOWS
@@ -63,7 +63,7 @@ diff --git a/terminal_backends/process_registry.py b/terminal_backends/process_r
  
  _IS_WINDOWS = platform.system() == "Windows"
  from terminal_backends.hosted_scope import hosted_scope, producer_fields
-@@ -709,7 +711,7 @@
+@@ -708,7 +710,7 @@
          sourced, user tools on PATH), wrapped in a transient systemd scope when we are
          the supervised gateway (own cgroup: an OOM kills only the worker, not the
          gateway and its messaging control plane)."""
@@ -80,10 +80,10 @@ diff --git a/tools/code_kernel.py b/tools/code_kernel.py
  
  from agent import deadline as agent_deadline
 +from hermes_platform.oom import reset_oom_score
+ from agent.delegation_context import current_delegation_id, is_delegated_child_context
  from tools.code_execution_rpc import dispatch_sandbox_call
  from tools.context import prompt_callback_accessors
- from tools.terminal_tool_result import _cwd_fallback_note
-@@ -729,7 +730,8 @@
+@@ -841,7 +842,8 @@
      from hermes_cli.process_identity import spawn_owned
      try:
          kernel.proc = spawn_owned(

@@ -1,7 +1,7 @@
 diff --git a/hermes_cli/backup.py b/hermes_cli/backup.py
 --- a/hermes_cli/backup.py
 +++ b/hermes_cli/backup.py
-@@ -549,7 +549,8 @@
+@@ -550,7 +550,8 @@
          logger.info("backup phase=archive status=progress completed=%d total=%d", i, file_count)
  
      with _atomic_output_path(out_path) as archive_path, zipfile.ZipFile(
