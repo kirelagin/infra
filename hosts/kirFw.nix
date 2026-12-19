@@ -35,6 +35,14 @@ in {
         RUN+="${pkgs.coreutils}/bin/chmod 0660 /sys%p/charge_control_end_threshold"
     '';
 
+    boot.lanzaboote = {
+      configurationLimit = 4;
+      measuredBoot = {
+        enable = true;
+        pcrs = [ 4 7 ];
+      };
+    };
+
     boot.initrd.luks.devices."root" = {
       device = "/dev/disk/by-uuid/44a90e36-0327-4d09-b4b3-88fd9d258af9";
       crypttabExtraOpts = [ "tpm2-device=auto" "fido2-device=auto" ];
@@ -79,8 +87,11 @@ in {
     fileSystems."/boot" =
       { device = "/dev/disk/by-uuid/EADD-2F3E";
         fsType = "vfat";
-        options = [ "noatime" "umask=007" "nofail" ];
+        options = [ "noatime" "umask=077" "nofail" ];
       };
+
+    # The initrd needs the policy credential on the ESP before it can open root.
+    systemd.services.systemd-pcrlock-make-policy.unitConfig.RequiresMountsFor = "/boot";
 
     fileSystems."/home" =
       { device = "/dev/disk/by-uuid/6b25f0fe-70c3-4c41-9398-41182be07f80";
