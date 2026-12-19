@@ -39,6 +39,7 @@ in {
       configurationLimit = 4;
       measuredBoot = {
         enable = true;
+        strict = true;
         pcrs = [ 4 7 ];
       };
     };

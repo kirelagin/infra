@@ -6,6 +6,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-u.url = "github:NixOS/nixpkgs/nixos-unstable";
+    sensible-diag = {
+      url = "git+ssh://git@bruna.kir.elagin.me/kirelagin/sensible/diag?shallow=1&ref=agents/v1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     dns = {
       url = "github:kirelagin/nix-dns";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -24,7 +28,7 @@
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware";
     lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.2.0";
+      url = "github:nix-community/lanzaboote/69c7f74b872aae4f360bdd0050106e0fddfed7aa";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     agenix = {
@@ -59,7 +63,7 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, nixpkgs-u, ... }:
+  outputs = inputs@{ self, nixpkgs, nixpkgs-u, sensible-diag, ... }:
 
   let
     mkHome =
@@ -155,6 +159,15 @@
         modules =
           [ (import ./hosts/kirFw.nix)
             { flakes.nixpkgs = nixpkgs-u; }
+              sensible-diag.nixosModules.default
+              { services.sensible-diag.enable = true;
+                services.sensible-diag.viewerUrl = "https://pages.agents.s.kir.elagin.me/hermes/772265e8a559/v4/";
+                services.sensible-diag.allowPowerControl = true;
+                services.sensible-diag.allowSystemControl = true;
+                services.sensible-diag.allowWebSocket = true;
+                # Keep excludig them even if the sensible-diag module is removed later
+                boot.lanzaboote.measuredBoot.excludedSpecialisations = [ "sensible-diag" ];
+              }
           ] ++ (with self.nixosModules.services; [
             steam
           ]) ++ (with self.nixosModules.config; [
