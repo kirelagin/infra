@@ -290,11 +290,14 @@ in
         };
       };
 
-      # Hermes's native managed scope pins only deployment wiring; it does not
-      # replace the user's config.yaml or .env, or lock settings globally.
+      # Pin deployment settings without replacing the user’s config.yaml or .env.
       environment.etc."hermes/config.yaml".source = (pkgs.formats.yaml { }).generate "hermes-webapp.yaml" {
-        # Resolve language servers from the guest instead of downloading them on edit.
+        # Nix supplies the tools. Language servers have their own installer.
+        security.allow_lazy_installs = false;
         lsp.install_strategy = "manual";
+        # Check for plugin updates without applying them outside Nix.
+        plugins.auto_apply = false;
+        browser.executable_path = lib.getExe pkgs.chromium;
         webapp = {
           enabled = true;
           # The pinned gateway accepts loopback or wildcard binds only.
