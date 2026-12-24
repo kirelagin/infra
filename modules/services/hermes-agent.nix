@@ -262,6 +262,8 @@ in
           nix
           librsvg  # vision_analyze: SVG rasterisation
           poppler-utils  # read_file: PDF text coverage checks
+          basePackage.python  # Nix Python for terminal commands and skills
+          ty  # Python edit diagnostics without runtime provisioning
         ];
         extraPlugins = [ advancedDelegation heraldPush ];
         # Install ordinary files with fresh mtimes for ZIP backup. Hermes can
@@ -291,6 +293,8 @@ in
       # Hermes's native managed scope pins only deployment wiring; it does not
       # replace the user's config.yaml or .env, or lock settings globally.
       environment.etc."hermes/config.yaml".source = (pkgs.formats.yaml { }).generate "hermes-webapp.yaml" {
+        # Resolve language servers from the guest instead of downloading them on edit.
+        lsp.install_strategy = "manual";
         webapp = {
           enabled = true;
           # The pinned gateway accepts loopback or wildcard binds only.
