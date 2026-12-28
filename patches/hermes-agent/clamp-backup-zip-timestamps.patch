@@ -1,7 +1,7 @@
 diff --git a/hermes_cli/backup.py b/hermes_cli/backup.py
 --- a/hermes_cli/backup.py
 +++ b/hermes_cli/backup.py
-@@ -550,7 +550,8 @@
+@@ -547,7 +547,8 @@
          logger.info("backup phase=archive status=progress completed=%d total=%d", i, file_count)
  
      with _atomic_output_path(out_path) as archive_path, zipfile.ZipFile(
@@ -11,7 +11,7 @@ diff --git a/hermes_cli/backup.py b/hermes_cli/backup.py
          jobs_files = routine_stores(files_to_add) if getattr(args, "routines_paused", False) else []
          total_bytes = _write_zip_entries(
              zf, [entry for entry in files_to_add if entry not in jobs_files], out_path, on_progress=_progress,
-@@ -1969,7 +1970,8 @@
+@@ -1968,7 +1969,8 @@
      archive_started = time.monotonic()
      try:
          with _atomic_output_path(out_path, _publish_path) as archive_path, zipfile.ZipFile(
